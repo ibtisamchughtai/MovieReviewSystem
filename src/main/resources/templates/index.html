@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <title>Movie Reviews</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/css/styles.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+    <div class="container">
+        <a class="navbar-brand" href="/">🎬 MovieRater</a>
+        <div class="d-flex">
+            <a sec:authorize="hasRole('ADMIN')" href="/admin/dashboard" class="btn btn-outline-warning me-2">Admin
+                Dashboard</a>
+            <a sec:authorize="isAnonymous()" href="/login" class="btn btn-primary">Login</a>
+            <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                <button type="submit" class="btn btn-danger">Logout</button>
+            </form>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <h2 class="mb-4">All Movies</h2>
+
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <form id="searchForm" class="d-flex">
+                <select id="searchType" class="form-select me-2" style="max-width: 150px;">
+                    <option value="title">Title</option>
+                    <option value="genre">Genre</option>
+                    <option value="year">Release Year</option>
+                </select>
+                <input type="text" id="searchKeyword" class="form-control me-2" placeholder="Search criteria..."
+                       required>
+                <button type="submit" class="btn btn-outline-success">Search</button>
+                <button type="button" id="resetBtn" class="btn btn-outline-secondary ms-2">Reset</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="row row-cols-1 row-cols-md-3 g-4" id="movieContainer">
+        <div class="col" th:each="movie : ${movies}">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title" th:text="${movie.title}">Movie Title</h5>
+                    <h6 class="card-subtitle mb-2 text-muted" th:text="${movie.genre} + ' | ' + ${movie.releaseYear}">
+                        Genre | Year</h6>
+                    <p class="card-text">
+                        <strong>Average Rating:</strong>
+                        <span class="badge bg-success" th:text="${movie.averageRating} + ' / 5.0'">0.0 / 5.0</span>
+                    </p>
+                    <a th:href="@{'/movie/' + ${movie.id}}" class="btn btn-sm btn-outline-primary">View & Rate</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('searchForm').addEventListener('submit', function(e) {
+        e.preventDefault(); // Prevent page reload
+
+        const type = document.getElementById('searchType').value;
+        const keyword = document.getElementById('searchKeyword').value;
+
+        // Call the Spring REST Controller
+        fetch(`/api/movies/search?type=${type}&keyword=${keyword}`)
+            .then(response => response.json())
+            .then(data => updateMovieGrid(data))
+            .catch(error => console.error('Error fetching movies:', error));
+    });
+
+    // Reset button reloads the page to trigger the normal MVC Controller
+    document.getElementById('resetBtn').addEventListener('click', function() {
+        window.location.href = '/';
+    });
+
+    // Dynamically rebuild the HTML based on JSON response
+    function updateMovieGrid(movies) {
+        const container = document.getElementById('movieContainer');
+        container.innerHTML = ''; // Clear current movies
+
+        if (movies.length === 0) {
+            container.innerHTML = '<div class="col-12"><p class="text-center text-muted">No movies found matching your criteria.</p></div>';
+            return;
+        }
+
+        // Loop through the JSON data and inject HTML
+        movies.forEach(movie => {
+            const card = `
+                <div class="col">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h5 class="card-title">${movie.title}</h5>
+                            <h6 class="card-subtitle mb-2 text-muted">${movie.genre} | ${movie.releaseYear}</h6>
+                            <p class="card-text">
+                                <strong>Average Rating:</strong>
+                                <span class="badge bg-success">${movie.averageRating} / 5.0</span>
+                            </p>
+                            <a href="/movie/${movie.id}" class="btn btn-sm btn-outline-primary">View & Rate</a>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.innerHTML += card;
+        });
+    }
+</script>
+
+</body>
+</html>
